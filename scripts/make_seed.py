@@ -22,14 +22,19 @@ def comment(s):
                       "teamwork": "You work well with your own team. Try to share updates more with other teams too."}[k])
     return " ".join(parts)
 rows = []
+jrows = []
 for e in EMP:
     base = {k: random.randint(2, 4) for k in ["output_quality", "attendance", "teamwork"]}
     drift = {k: random.choice([-1, 0, 0, 1]) for k in base}
     for i, m in enumerate(MONTHS):
         s = {k: max(1, min(5, base[k] + (drift[k] * i + random.choice([-1, 0, 0, 0, 1])) // 1)) for k in base}
-        c = comment(s).replace("'", "''")
+        raw = comment(s)
+        jrows.append(dict(employee_id=e, manager_id="m01", month=m, output_quality=s["output_quality"], attendance=s["attendance"], teamwork=s["teamwork"], comment=raw, ai_assisted=False, created_at=m[:8] + "28T10:00:00Z"))
+        c = raw.replace("'", "''")
         rows.append(f"('{e}','m01','{m}',{s['output_quality']},{s['attendance']},{s['teamwork']},'{c}',false,'{m}'::date + interval '27 days')")
 sql = ("insert into public.reviews (employee_id, manager_id, month, output_quality, attendance, teamwork, comment, ai_assisted, created_at) values\n"
        + ",\n".join(rows) + "\non conflict (employee_id, month) do nothing;\n")
 open("supabase/seed.sql", "w").write("-- Demo data: Aug-Nov 2026 reviews (December is left for the live demo).\n" + sql)
+import json
+json.dump(jrows, open("lib/demo-data.json", "w"), indent=0)
 print(len(rows), "rows")

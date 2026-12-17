@@ -12,14 +12,16 @@ export interface Summary {
   ai: boolean;
 }
 
-function fallback(ins: Insights): Summary {
-  const up = ins.dims.filter((d) => (d.change ?? 0) > 0).map((d) => d.label);
-  const down = ins.dims.filter((d) => (d.change ?? 0) < 0).map((d) => d.label);
+function fallback(ins: Insights, latestMonth: string): Summary {
+  const up = ins.dims.filter((d) => (d.change ?? 0) > 0).map((d) => `${d.label} (${d.previous}→${d.latest})`);
+  const down = ins.dims.filter((d) => (d.change ?? 0) < 0).map((d) => `${d.label} (${d.previous}→${d.latest})`);
+  const strong = ins.dims.find((d) => d.label === ins.strongest);
+  const weak = ins.dims.find((d) => d.label === ins.weakest);
   return {
-    headline: `Average score ${ins.overallLatest}/5 this month (${ins.overallAverage}/5 over ${ins.months} months).` +
-      (up.length ? ` Improved: ${up.join(", ")}.` : "") + (down.length ? ` Dropped: ${down.join(", ")}.` : ""),
-    strengths: ins.strongest ? [`${ins.strongest} is your most consistent area.`] : [],
-    focus: ins.weakest ? [{ area: ins.weakest, action: "Ask your manager for one specific example to work on next month." }] : [],
+    headline: `Average ${ins.overallLatest}/5 in ${monthLabel(latestMonth)} (${ins.overallAverage}/5 across ${ins.months} months).` +
+      (up.length ? ` Up: ${up.join(", ")}.` : "") + (down.length ? ` Down: ${down.join(", ")}.` : ""),
+    strengths: strong ? [`${strong.label} has the highest average score (${strong.average}/5).`] : [],
+    focus: weak ? [{ area: weak.label, action: `Lowest average score (${weak.average}/5). Agree one specific, measurable goal for next month.` }] : [],
     ai: false,
   };
 }
@@ -36,7 +38,7 @@ export async function GET(req: Request) {
   const history = await reviewsFor(emp.id);
   if (history.length === 0) return NextResponse.json({ summary: null });
   const ins = computeInsights(history);
-  if (!aiProvider()) return NextResponse.json({ summary: fallback(ins) });
+  if (!aiProvider()) return NextResponse.json({ summary: fallback(ins, history[history.length - 1].month) });
 
   const system = `You coach an employee at Crystal Group (cold-chain logistics) using their monthly reviews.
 Use ONLY the scores, computed trends and manager comments provided. Do not invent events.
@@ -61,6 +63,6 @@ Return JSON: {"headline": string (one sentence, max 30 words, mention the real t
       },
     });
   } catch {
-    return NextResponse.json({ summary: fallback(ins) });
+    return NextResponse.json({ summary: fallback(ins, history[history.length - 1].month) });
   }
 }

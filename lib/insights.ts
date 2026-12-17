@@ -95,7 +95,7 @@ export function ruleFlags(scores: Scores, comment: string, previous: Review | nu
     }
   }
   if (words > 0 && words < 12) {
-    flags.push({ level: "info", source: "rule", message: `The comment is only ${words} words. Specific examples make feedback more useful.` });
+    flags.push({ level: "info", source: "rule", message: `The comment is only ${words} word${words === 1 ? "" : "s"}. Specific examples make feedback more useful.` });
   }
   return flags;
 }

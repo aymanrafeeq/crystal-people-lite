@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser } from "../../../lib/session";
-import { db, reviewsFor } from "../../../lib/db";
+import { reviewsFor, saveReview } from "../../../lib/db";
 import { findUser } from "../../../lib/users";
 
 // GET: managers can read any employee (or everyone); employees only themselves.
@@ -42,7 +42,9 @@ export async function POST(req: Request) {
     ai_assisted: Boolean(b.ai_assisted),
     created_at: new Date().toISOString(),
   };
-  const { data, error } = await db().from("reviews").upsert(row, { onConflict: "employee_id,month" }).select().single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ review: data });
+  try {
+    return NextResponse.json({ review: await saveReview(row) });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
 }
