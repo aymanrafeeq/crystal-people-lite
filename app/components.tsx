@@ -6,16 +6,44 @@ import type { Review } from "../lib/db";
 import { avg, DIMENSIONS, monthLabel } from "../lib/insights";
 
 export function colorFor(score: number): string {
-  return score >= 4 ? "var(--good)" : score === 3 ? "var(--mid)" : "var(--bad)";
+  return score >= 4 ? "var(--ok)" : score === 3 ? "var(--signal)" : "var(--bad)";
+}
+
+export function ThemeToggle() {
+  const [dark, setDark] = useState<boolean | null>(null);
+  useEffect(() => {
+    const t = document.documentElement.dataset.theme;
+    setDark(t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }, []);
+  function toggle() {
+    const next = !dark;
+    setDark(next);
+    document.documentElement.dataset.theme = next ? "dark" : "light";
+    try { localStorage.setItem("cp-theme", next ? "dark" : "light"); } catch {}
+  }
+  return (
+    <button className="theme-btn" onClick={toggle} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} title="Toggle theme">
+      {dark ? (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+      )}
+    </button>
+  );
+}
+
+export function Brand() {
+  return <div className="brand"><b>CP</b>Crystal People <span>lite</span></div>;
 }
 
 export function TopBar({ name, role }: { name: string; role: string }) {
   const router = useRouter();
   return (
     <header className="topbar">
-      <div className="brand">Crystal <span>People</span> <span className="muted">Lite</span></div>
+      <Brand />
       <div className="who">
-        <span>{name} · {role}</span>
+        <span><span className="person">{name}</span><span className="person-role"> · {role}</span></span>
+        <ThemeToggle />
         <button className="btn ghost small" onClick={async () => { await fetch("/api/logout", { method: "POST" }); router.push("/"); }}>
           Log out
         </button>
@@ -35,7 +63,7 @@ export function Timeline({ reviews }: { reviews: Review[] }) {
           <li key={r.month}>
             <div className="tl-head">
               <span className="tl-month">{monthLabel(r.month)}</span>
-              <span className="muted">Average {avg(r)}/5{r.ai_assisted ? " · written with AI help" : ""}</span>
+              <span className="tl-avg">avg {avg(r)}/5{r.ai_assisted ? " · AI-assisted" : ""}</span>
             </div>
             <div className="bars">
               {DIMENSIONS.map(({ key, label }) => {

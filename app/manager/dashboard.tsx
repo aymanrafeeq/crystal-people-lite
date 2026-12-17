@@ -25,6 +25,7 @@ export default function ManagerDashboard({ name, title, employees }: { name: str
   const [flags, setFlags] = useState<Flag[]>([]);
   const [aiNote, setAiNote] = useState("");
   const [usedAi, setUsedAi] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState<"" | "ai" | "save">("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -53,7 +54,7 @@ export default function ManagerDashboard({ name, title, employees }: { name: str
       setComment("");
       setUsedAi(false);
     }
-    setDraft(null); setFlags([]); setAiNote("");
+    setDraft(null); setFlags([]); setAiNote(""); setChecked(false);
   }, [selected, month, existing]);
   useEffect(() => { setMsg(null); }, [selected, month]);
 
@@ -73,7 +74,7 @@ export default function ManagerDashboard({ name, title, employees }: { name: str
     const d = await r.json();
     setBusy("");
     if (!r.ok) return setMsg({ ok: false, text: d.error ?? "AI request failed" });
-    setDraft(d.comment); setFlags(d.flags ?? []); if (d.note) setAiNote(d.note);
+    setDraft(d.comment); setFlags(d.flags ?? []); if (d.note) setAiNote(d.note); setChecked(true);
   }
 
   async function save() {
@@ -97,7 +98,8 @@ export default function ManagerDashboard({ name, title, employees }: { name: str
     <>
       <TopBar name={name} role={title} />
       <main className="wrap">
-        <h1>Team check-ins</h1>
+        <div className="endpoint"><b>LIVE</b>/team/check-ins/{month}</div>
+        <h1>Team <em>check-ins.</em></h1>
         <p className="sub">{done} of {employees.length} reviewed for {monthLabel(`${month}-01`)}</p>
         {loadError && <p className="error">{loadError}</p>}
         <div className="grid">
@@ -123,6 +125,7 @@ export default function ManagerDashboard({ name, title, employees }: { name: str
 
           <section>
             <div className="card">
+              <div className="endpoint"><b>{existing ? "PUT" : "POST"}</b>/reviews</div>
               <h2>{existing ? "Edit review" : "New review"}: {emp.name} · {monthLabel(`${month}-01`)}</h2>
               {DIMENSIONS.map(({ key, label }) => (
                 <div className="scorerow" key={key}>
@@ -136,14 +139,14 @@ export default function ManagerDashboard({ name, title, employees }: { name: str
                 </div>
               ))}
 
-              <label className="field"><span>Comment (rough notes are fine. AI can turn them into clear feedback)</span>
+              <label className="field"><span>comment: rough notes are fine, AI can turn them into clear feedback</span>
                 <textarea value={comment} onChange={(e) => setComment(e.target.value)}
                   placeholder="e.g. missed 2 days w/o notice, but handled the Diwali dispatch rush well, helped new joiners on WMS" />
               </label>
 
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 <button className="btn ghost" onClick={assist} disabled={!allScored || busy !== ""}>
-                  {busy === "ai" ? "Thinking…" : "✨ Draft feedback & check review"}
+                  {busy === "ai" ? "Thinking…" : "✦ Draft feedback & check review"}
                 </button>
                 <button className="btn" onClick={save} disabled={!allScored || comment.trim().length < 5 || busy !== ""}>
                   {busy === "save" ? "Saving…" : existing ? "Update review" : "Submit review"}
@@ -152,25 +155,29 @@ export default function ManagerDashboard({ name, title, employees }: { name: str
               {!allScored && <p className="muted" style={{ marginTop: 8 }}>Score all three areas to continue.</p>}
               {msg && <p className={msg.ok ? "ok" : "error"}>{msg.text}</p>}
 
-              {(draft || flags.length > 0 || aiNote) && (
-                <div className="ai-box" style={{ marginTop: 14 }}>
-                  <span className="ai-tag">AI review assistant</span>
-                  {aiNote && <p className="muted">{aiNote}</p>}
-                  {draft && (
-                    <>
-                      <p className="comment" style={{ marginTop: 10 }}>{draft}</p>
-                      <button className="btn small" onClick={() => { setComment(draft); setUsedAi(true); setDraft(null); }}>Use this draft</button>
-                      <span className="muted" style={{ marginLeft: 10 }}>You can still edit it before submitting.</span>
-                    </>
-                  )}
-                  {flags.length > 0 && (
-                    <ul className="flags">
-                      {flags.map((f, i) => (
-                        <li key={i} className={f.level}><span className="src">{f.source === "ai" ? "AI check" : "Rule"}</span>{f.message}</li>
-                      ))}
-                    </ul>
-                  )}
-                  {draft === null && flags.length === 0 && !aiNote && <p className="muted">No issues found.</p>}
+              {checked && (
+                <div className="ai-box">
+                  <div className="term-top"><span /><span /><span /><em>ai-review-assistant</em></div>
+                  <div className="term-body">
+                    <p className="prompt"><b>$ review</b> {emp.name} · {monthLabel(`${month}-01`)}</p>
+                    {aiNote && <p className="muted">{aiNote}</p>}
+                    {draft && (
+                      <>
+                        <p className="draft">{draft}</p>
+                        <button className="btn small" onClick={() => { setComment(draft); setUsedAi(true); setDraft(null); }}>Use this draft</button>
+                        <span className="muted" style={{ marginLeft: 10 }}>You can still edit it before submitting.</span>
+                      </>
+                    )}
+                    {flags.length > 0 ? (
+                      <ul className="flags">
+                        {flags.map((f, i) => (
+                          <li key={i} className={f.level}><span className="src">{f.source === "ai" ? "AI check" : "Rule"}</span>{f.message}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="ai-ok" style={{ marginTop: draft ? 14 : 0 }}>✓ No issues found in this review.</p>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
