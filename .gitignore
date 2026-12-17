@@ -1,7 +1,8 @@
 node_modules
 .next
-.env
-.env.local
 *.tsbuildinfo
 next-env.d.ts
 .vercel
+# never commit secrets: every .env file except the placeholder example
+.env*
+!.env.example
