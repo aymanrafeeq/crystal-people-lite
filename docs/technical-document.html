@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crystal People (Lite) — Technical Document</title>
+<style>
+  @page { size: A4; margin: 13mm 14mm; }
+  * { box-sizing: border-box; }
+  body { font: 9.6pt/1.38 "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color: #16202e; margin: 0; }
+  h1 { font-size: 16pt; margin: 0; color: #0b5cad; letter-spacing: -0.01em; }
+  .meta { color: #5c6b7f; font-size: 8.8pt; margin: 2px 0 9px; }
+  .meta a { color: #0b5cad; text-decoration: none; }
+  h2 { font-size: 10.6pt; margin: 10px 0 4px; padding-bottom: 2px; border-bottom: 1.5px solid #e2e8f0; color: #0b5cad; }
+  p { margin: 0 0 5px; }
+  ul, ol { margin: 0 0 5px; padding-left: 17px; }
+  li { margin-bottom: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 8.8pt; margin: 3px 0 5px; }
+  th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+  th { background: #eef4fb; font-weight: 600; }
+  code { font: 8.4pt "SF Mono", Consolas, "Liberation Mono", monospace; background: #f1f5f9; padding: 0 3px; border-radius: 3px; }
+  .flow { font-size: 9pt; background: #f4f7fb; border: 1px solid #e2e8f0; border-radius: 6px; padding: 5px 9px; margin: 3px 0 5px; }
+  b { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Crystal People (Lite): Technical Document</h1>
+<div class="meta">
+  Ayman Rafeeque · Junior Full Stack Developer assignment, Crystal Group ·
+  Live: <a href="https://crystal-people-lite-app-theta.vercel.app">crystal-people-lite-app-theta.vercel.app</a> ·
+  Code: <a href="https://github.com/aymanrafeeq/crystal-people-lite-app">github.com/aymanrafeeq/crystal-people-lite-app</a> ·
+  Demo password for every user: <code>crystal123</code>
+</div>
+
+<p><b>Stack:</b> Next.js 15 (App Router, React 19, TypeScript) · Supabase Postgres · Google Gemini Flash-Lite (free tier, Groq supported as an alternative) · Vercel.</p>
+
+<h2>Architecture</h2>
+<div class="flow">Browser → Next.js server routes (session + role check) → Supabase / Gemini. The browser never talks to Supabase or the AI provider directly, so no key reaches the client.</div>
+<table>
+  <tr><th>Route</th><th>Who</th><th>What</th></tr>
+  <tr><td><code>POST /api/login</code></td><td>anyone</td><td>Checks the hardcoded user and password, then sets an HMAC-signed, httpOnly cookie (users can't edit their own id or role).</td></tr>
+  <tr><td><code>GET /api/reviews</code></td><td>manager: anyone · employee: self only</td><td>Review history ordered by month. An employee asking for another id still gets only their own rows.</td></tr>
+  <tr><td><code>POST /api/reviews</code></td><td>manager</td><td>Validates whole-number 1–5 scores and the comment, then <b>upserts</b> on <code>(employee_id, month)</code>: one review per month, editable.</td></tr>
+  <tr><td><code>POST /api/ai/assist</code></td><td>manager</td><td>Feedback draft plus review-quality checks.</td></tr>
+  <tr><td><code>GET /api/ai/summary</code></td><td>manager / that employee</td><td>Growth summary from the full history.</td></tr>
+</table>
+
+<h2>Data model (Supabase)</h2>
+<p><code>reviews(id uuid, employee_id, manager_id, month date, output_quality, attendance, teamwork smallint CHECK 1–5, comment, ai_assisted bool, created_at)</code>, with <code>UNIQUE(employee_id, month)</code> and an index on it. <b>Row Level Security is on with no policies</b>, so the public anon key can read or write nothing. Only the server's service-role key can. <code>ai_assisted</code> records whether the saved comment came from an AI draft. Seeded with Aug–Nov 2026 for 20 employees, leaving December open for the demo.</p>
+
+<h2>AI design: what problem it solves</h2>
+<p>Scores alone don't help anyone improve, and a manager writing 20 reviews a month tends to write short, vague comments. So the AI works on <b>feedback quality</b>. It never sets scores.</p>
+<ol>
+  <li><b>Draft from rough notes:</b> notes like "3 manifest errors, helped new joiners" become specific second-person feedback. Every area scored ≤ 3 gets one concrete next step.</li>
+  <li><b>Review checks before submit:</b> flags a score that contradicts the notes (e.g. attendance 1/5 with "never missed a day"), a low score with no reason, an unexplained drop, or vague/personal wording ("bit lazy").</li>
+  <li><b>Employee growth summary:</b> the history becomes "going well" and "focus next month", with actions.</li>
+</ol>
+<p><b>Grounding:</b> changes, averages and decline streaks are computed in code (<code>lib/insights.ts</code>) and sent as plain facts ("Attendance: 3 → 4, up 1"), together with the notes and the last 4 reviews. The prompt forbids inventing events or numbers, and output is forced to <b>JSON</b> and validated. <b>Human in control:</b> the AI never saves anything. The manager reads the draft, edits it, then submits. <b>Reliability:</b> each call has a 15 s timeout and falls back across Flash models. If AI is unavailable, the rule-based checks and a computed summary keep the app fully usable.</p>
+
+<h2>Trade-offs and next steps</h2>
+<ul>
+  <li>Hardcoded users (allowed by the brief) → Supabase Auth with a role claim, and per-user RLS policies.</li>
+  <li>Summaries are generated on request → cache per employee and refresh when a review is saved.</li>
+  <li>Team-level insights (e.g. attendance falling across one shift), CSV export, and an audit log of edits.</li>
+  <li>Unit tests for <code>insights.ts</code> and API validation, plus a small test set to measure prompt quality and fairness.</li>
+</ul>
+</body>
+</html>
