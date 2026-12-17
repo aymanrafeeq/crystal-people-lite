@@ -1,7 +1,7 @@
 // Minimal client for a free AI API. Uses Gemini if GEMINI_API_KEY is set, otherwise Groq.
 // Always asks for JSON so the UI gets structured data, not free text to parse.
 
-const TIMEOUT_MS = 20000;
+const TIMEOUT_MS = 15000;
 
 export function aiProvider(): "gemini" | "groq" | null {
   if (process.env.GEMINI_API_KEY) return "gemini";
@@ -17,7 +17,7 @@ export async function generateJSON<T>(system: string, user: string): Promise<T> 
   if (provider === "gemini") {
     // Free tier models are sometimes busy (503), rate-limited (429) or retired (404):
     // try the configured model, then other Flash models, each with a timeout.
-    const models = [...new Set([process.env.GEMINI_MODEL || "gemini-flash-latest", "gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.5-flash-lite"])];
+    const models = [...new Set([process.env.GEMINI_MODEL || "gemini-flash-lite-latest", "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-flash-latest"])];
     let lastErr = "";
     text = "";
     for (const model of models) {

@@ -97,7 +97,7 @@ export function ruleFlags(scores: Scores, comment: string, previous: Review | nu
     if (scores[key] <= 2 && !MENTIONS[key].test(text)) {
       flags.push({ level: "warn", source: "rule", message: `${label} is ${scores[key]}/5 but the comment doesn't mention it. Low scores need a reason the employee can act on.` });
     }
-    if (previous && previous[key] - scores[key] >= 2) {
+    if (previous && previous[key] - scores[key] >= 2 && !MENTIONS[key].test(text)) {
       flags.push({ level: "warn", source: "rule", message: `${label} dropped from ${previous[key]} to ${scores[key]} since last month. Explain what changed.` });
     }
   }
@@ -105,4 +105,16 @@ export function ruleFlags(scores: Scores, comment: string, previous: Review | nu
     flags.push({ level: "info", source: "rule", message: `The comment is only ${words} word${words === 1 ? "" : "s"}. Specific examples make feedback more useful.` });
   }
   return flags;
+}
+
+// Plain-language trend lines, e.g. "Attendance: 3 → 4 (up 1 from last month)".
+// Given to the AI as ready-made facts so it can't misread the direction of a change.
+export function trendLines(ins: Insights): string[] {
+  return ins.dims.map((d) => {
+    const change = d.change === null ? "first review" :
+      d.change === 0 ? `same as last month (${d.previous})` :
+      `${d.previous} → ${d.latest} (${d.change > 0 ? "up" : "down"} ${Math.abs(d.change)} from last month)`;
+    const streak = d.declineStreak >= 2 ? `, declining ${d.declineStreak} months in a row` : "";
+    return `${d.label}: now ${d.latest}/5, ${change}, average ${d.average}/5${streak}`;
+  });
 }

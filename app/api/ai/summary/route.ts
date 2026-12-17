@@ -3,7 +3,7 @@ import { getSessionUser } from "../../../../lib/session";
 import { reviewsFor } from "../../../../lib/db";
 import { findUser } from "../../../../lib/users";
 import { aiProvider, generateJSON } from "../../../../lib/ai";
-import { computeInsights, Insights, monthLabel } from "../../../../lib/insights";
+import { computeInsights, Insights, monthLabel, trendLines } from "../../../../lib/insights";
 
 export interface Summary {
   headline: string;
@@ -41,7 +41,7 @@ export async function GET(req: Request) {
   if (!aiProvider()) return NextResponse.json({ summary: fallback(ins, history[history.length - 1].month) });
 
   const system = `You coach an employee at Crystal Group (cold-chain logistics) using their monthly reviews.
-Use ONLY the scores, computed trends and manager comments provided. Do not invent events.
+Use ONLY the scores, trend_facts and manager comments provided. Do not invent events. Describe changes exactly as trend_facts states them.
 Speak to the employee as "you". Be encouraging and practical.
 Return JSON: {"headline": string (one sentence, max 30 words, mention the real trend),
 "strengths": [max 2 short strings, each backed by the comments or scores],
@@ -49,7 +49,7 @@ Return JSON: {"headline": string (one sentence, max 30 words, mention the real t
   const prompt = JSON.stringify({
     employee: { name: emp.name, role: emp.title },
     computed: { months_reviewed: ins.months, average_now: ins.overallLatest, average_all_time: ins.overallAverage,
-      dims: ins.dims.map((d) => ({ dimension: d.label, now: d.latest, last_month: d.previous, average: d.average, months_declining: d.declineStreak })) },
+      trend_facts: trendLines(ins) },
     reviews: history.slice(-6).map((r) => ({ month: monthLabel(r.month), output_quality: r.output_quality, attendance: r.attendance, teamwork: r.teamwork, comment: r.comment })),
   });
   try {
