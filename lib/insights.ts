@@ -81,13 +81,20 @@ export interface Flag {
   source: "rule" | "ai";
 }
 
+// Words that count as "the comment talks about this area".
+const MENTIONS: Record<DimKey, RegExp> = {
+  output_quality: /output|quality|error|mistake|accura|manifest|log|document|deliver|deadline|rework|ticket|task|work/i,
+  attendance: /attend|late|absen|on time|punctual|leave|shift|missed|days? off|notice/i,
+  teamwork: /team|help|collab|handover|support|colleague|communicat|conflict|friction|cooperat|mentor/i,
+};
+
 // Rule-based checks that run even without an AI key.
 export function ruleFlags(scores: Scores, comment: string, previous: Review | null): Flag[] {
   const flags: Flag[] = [];
   const text = comment.trim();
   const words = text ? text.split(/\s+/).length : 0;
   for (const { key, label } of DIMENSIONS) {
-    if (scores[key] <= 2 && !text.toLowerCase().includes(label.split(" ")[0].toLowerCase())) {
+    if (scores[key] <= 2 && !MENTIONS[key].test(text)) {
       flags.push({ level: "warn", source: "rule", message: `${label} is ${scores[key]}/5 but the comment doesn't mention it. Low scores need a reason the employee can act on.` });
     }
     if (previous && previous[key] - scores[key] >= 2) {
